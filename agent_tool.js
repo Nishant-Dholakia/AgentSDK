@@ -1,10 +1,12 @@
 import { Agent, run, tool } from "@openai/agents";
 import { z } from "zod";
 import axios from "axios";
+import { Resend } from "resend";
 import dotenv from "dotenv";
 
 dotenv.config()
 
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 const getGameTool = tool({
     name: "get_game_details",
@@ -45,19 +47,40 @@ const getGameTool = tool({
 
 const sendEmailTool = tool({
     name: "send_email",
-    description: "send mail to the emailid specified",
-    parameters: z.object({
-        toEmail: z.string().describe("email id of receiver"),
-        subject: z.string().describe("subject of the email"),
-        body: z.string().describe("contains the content of the mail")
-    }),
-    execute: async ({ body, subject, toEmail }) => {
-        //TODO: implement send email api call
-        console.log(`email :- ${toEmail} \n ${subject} \n ${body}`);
-        return "email sent";
 
-    }
-})
+    description: "Send an email to the specified email address.",
+
+    parameters: z.object({
+        toEmail: z.string().describe("Email address of receiver"),
+        subject: z.string().describe("Subject of the email"),
+        body: z.string().describe("Content of the email"),
+    }),
+
+    execute: async ({ body, subject, toEmail }) => {
+        console.log(`📧 Sending email to: ${toEmail}`);
+
+        try {
+            const { data, error } = await resend.emails.send({
+                from: "Game Agent <onboarding@resend.dev>",
+                to: [toEmail],
+                subject: subject,
+                html: `<p>${body}</p>`,
+            });
+
+            if (error) {
+                console.error("❌ Resend error:", error);
+                throw new Error(`Failed to send email: ${error.message}`);
+            }
+
+            console.log("✅ Email sent:", data);
+
+            return `Email successfully sent to ${toEmail}`;
+        } catch (error) {
+            console.error("❌ Email error:", error);
+            throw error;
+        }
+    },
+});
 
 const gameAgent = new Agent({
     name: "Game agent",
@@ -70,6 +93,8 @@ IMPORTANT:
 - Always use the data returned by get_game_details.
 - If the tool fails, tell the user that the game database failed.
 - If the user asks to email the information, call send_email only after successfully getting the game details.
+- Email body must be a proper html page .
+- In case of multiple game details, batch all results and send single email.
 `,
     tools: [getGameTool, sendEmailTool]
 });
@@ -79,4 +104,4 @@ async function main(query = '') {
     console.log("result \n", result.finalOutput);
 }
 
-main("Tell me about minecraft and send that data to my mail nishantdholakia2020@gmail.com");
+main("Tell me about minecraft, valorant and elden ring and send that data to my mail nishantdholakia2020@gmail.com");
