@@ -8,9 +8,18 @@ dotenv.config()
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
+const GameAgentResponse = z.object({
+    game: z.string().describe("name of the game"),
+    genre: z.string().describe("genre of the game"),
+    release: z.string().describe("release year of game"),
+    avg_rating: z.number().describe("game average rating"),
+    total_ratings: z.number().describe("total number of ratings"),
+    description: z.string().optional().describe("description of game")
+})
+
 const getGameTool = tool({
     name: "get_game_details",
-    description: "return information about games ( name, developed by, rating, pricing, estimated play time )",
+    description: "return information about games",
     parameters: z.object({
         game: z.string().describe("name of the game")
     }),
@@ -29,7 +38,6 @@ const getGameTool = tool({
                     },
                 }
             );
-
             return response.data;
         } catch (error) {
             if (axios.isAxiosError(error)) {
@@ -96,7 +104,8 @@ IMPORTANT:
 - Email body must be a proper html page .
 - In case of multiple game details, batch all results and send single email.
 `,
-    tools: [getGameTool, sendEmailTool]
+    tools: [getGameTool, sendEmailTool],
+    outputType: GameAgentResponse,
 });
 
 async function main(query = '') {
