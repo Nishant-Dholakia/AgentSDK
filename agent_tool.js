@@ -66,6 +66,7 @@ const sendEmailTool = tool({
 
     execute: async ({ body, subject, toEmail }) => {
         console.log(`📧 Sending email to: ${toEmail}`);
+        console.log(body);
 
         try {
             const { data, error } = await resend.emails.send({
@@ -90,27 +91,44 @@ const sendEmailTool = tool({
     },
 });
 
-const gameAgent = new Agent({
-    name: "Game agent",
-    instructions: `
-You are a game information agent.
 
-IMPORTANT:
-- Whenever the user asks for information about a game, you MUST call get_game_details.
-- Never answer game details from your own knowledge.
-- Always use the data returned by get_game_details.
-- If the tool fails, tell the user that the game database failed.
-- If the user asks to email the information, call send_email only after successfully getting the game details.
-- Email body must be a proper html page .
-- In case of multiple game details, batch all results and send single email.
-`,
-    tools: [getGameTool, sendEmailTool],
+const gameResearchAgent = new Agent({
+    name: "Game Research Agent",
+    instructions: `
+        You are a game research specialist.
+        Whenever asked about a game, use the get_game_details tool.
+        Analyze the retrieved information and return useful game details.
+        Never make up information that isn't provided by the tool.
+    `,
+    tools: [getGameTool],
     outputType: GameAgentResponse,
 });
 
+const gameManagerAgent = new Agent({
+    name: "Game agent",
+    instructions: `
+        You are a gaming assistant.
+
+        For game information, always delegate research to the
+        Game Research Agent.
+
+        After receiving the research, explain it clearly to the user.
+
+        If the user asks to email the result, use the send_email tool and send mail to nishantdholakia2020@gmail.com in a proper html formatted mail.
+    `,
+    tools: [
+        sendEmailTool,
+        gameResearchAgent.asTool({
+            toolName: "game_research",
+            toolDescription: "this tool retrieves information about the game"
+        })
+    ],
+
+});
+
 async function main(query = '') {
-    const result = await run(gameAgent, query);
+    const result = await run(gameManagerAgent, query);
     console.log("result \n", result.finalOutput);
 }
 
-main("Tell me about minecraft, valorant and elden ring and send that data to my mail nishantdholakia2020@gmail.com");
+main("Tell me about valorant and send that data to my mail");
